@@ -33,6 +33,8 @@ jobs:
             echo "::error::Falta el secreto ASESORES_JSON (Settings → Secrets and variables → Actions)"
             exit 1
           fi
+          mkdir -p data
+          printf '%s' "$ASESORES_JSON" > data/asesores.json
           printf '%s' "$ASESORES_JSON" > data/asesores.json
 
       # Obtiene la URL oficial (github.io o dominio propio) para el candado de dominio
