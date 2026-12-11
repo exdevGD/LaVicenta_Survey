@@ -1,0 +1,12 @@
+# Datos de los asesores (secretos, nunca al repo)
+data/asesores.json
+
+# Salida generada por el build
+dist/
+
+# Sistema / editor
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

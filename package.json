@@ -1,0 +1,13 @@
+{
+  "name": "la-vicenta-qr",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tarjetas digitales de asesores de La Vicenta, accesibles por QR y publicadas en GitHub Pages",
+  "scripts": {
+    "build": "node scripts/build.js",
+    "dev": "node scripts/build.js && node scripts/serve.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
