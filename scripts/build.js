@@ -13,7 +13,14 @@ if (!fs.existsSync(DATA)) {
   process.exit(1);
 }
 
-const data = JSON.parse(fs.readFileSync(DATA, 'utf8'));
+let data;
+try {
+  data = JSON.parse(fs.readFileSync(DATA, 'utf8').replace(/^\uFEFF/, ''));
+} catch (e) {
+  // No se imprime el contenido: los logs de Actions pueden ser públicos
+  console.error('✖ data/asesores.json no es un JSON válido. Revisa el archivo (o el secreto ASESORES_JSON en GitHub).');
+  process.exit(1);
+}
 const template = fs.readFileSync(path.join(SRC, 'template.html'), 'utf8');
 
 const escapeHtml = (s) =>
@@ -31,12 +38,19 @@ if (!negocio || !negocio.resenaUrl || !negocio.telefono) throw new Error('negoci
 if (!Array.isArray(asesores) || asesores.length === 0) throw new Error('asesores debe ser una lista con al menos un elemento');
 const slugs = new Set();
 for (const a of asesores) {
-  if (!a.nombre || !a.slug) throw new Error(`Cada asesor necesita "slug" y "nombre": ${JSON.stringify(a)}`);
+  if (!a.nombre || !a.slug) throw new Error(`Cada asesor necesita "slug" y "nombre" (revisa el asesor #${asesores.indexOf(a) + 1})`);
   if (!/^[a-z0-9-]+$/.test(a.slug)) throw new Error(`Slug inválido "${a.slug}" (usa minúsculas, números y guiones)`);
   if (slugs.has(a.slug)) throw new Error(`Slug repetido: ${a.slug}`);
   slugs.add(a.slug);
+  // Acentos dañados por codificación (ej. "GonzÃ¡lez")
+  if (/[\u00C3\u00C2\uFFFD]/.test(a.nombre)) {
+    throw new Error(`Acentos dañados en el asesor "${a.slug}": guarda asesores.json en UTF-8 o usa códigos \\u00e1, \\u00e9, \\u00ed, \\u00f3, \\u00fa, \\u00f1`);
+  }
 }
 
+// URL oficial del sitio
+//  - En GitHub Actions la entrega actions/configure-pages (SITE_URL), incluido un dominio propio.
+//  - En local: http://localhost:<PORT>/ y también se permite 127.0.0.1.
 const PORT = Number(process.env.PORT) || 5173;
 let siteUrl = (process.env.SITE_URL || `http://localhost:${PORT}`).trim();
 if (!siteUrl.endsWith('/')) siteUrl += '/';
@@ -44,6 +58,7 @@ const siteHost = new URL(siteUrl).hostname.toLowerCase();
 const allowedHosts = process.env.SITE_URL ? [siteHost] : [siteHost, 'localhost', '127.0.0.1'];
 const siteCfg = Buffer.from(JSON.stringify({ h: [...new Set(allowedHosts)], u: siteUrl })).toString('base64');
 
+// Limpia y regenera dist/
 fs.rmSync(DIST, { recursive: true, force: true });
 fs.mkdirSync(DIST, { recursive: true });
 fs.cpSync(path.join(SRC, 'css'), path.join(DIST, 'css'), { recursive: true });
