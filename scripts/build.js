@@ -1,4 +1,3 @@
-
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -36,14 +35,26 @@ const render = (vars) =>
 const { negocio, asesores } = data;
 if (!negocio || !negocio.resenaUrl || !negocio.telefono) throw new Error('negocio.resenaUrl y negocio.telefono son obligatorios');
 if (!Array.isArray(asesores) || asesores.length === 0) throw new Error('asesores debe ser una lista con al menos un elemento');
+// Rol y frase: cada asesor puede tener los suyos; si no, se usa el del negocio y, si tampoco, el texto por defecto
+const DEFAULTS = { rol: 'Asesor gastronómico', frase: 'Te ayudo a elegir el platillo perfecto.' };
+const MAX_LEN = { rol: 40, frase: 120 };
+const texto = (v) => (typeof v === 'string' ? v.trim() : '');
+const elegir = (a, campo) => texto(a[campo]) || texto(negocio[campo]) || DEFAULTS[campo];
+
 const slugs = new Set();
 for (const a of asesores) {
   if (!a.nombre || !a.slug) throw new Error(`Cada asesor necesita "slug" y "nombre" (revisa el asesor #${asesores.indexOf(a) + 1})`);
   if (!/^[a-z0-9-]+$/.test(a.slug)) throw new Error(`Slug inválido "${a.slug}" (usa minúsculas, números y guiones)`);
   if (slugs.has(a.slug)) throw new Error(`Slug repetido: ${a.slug}`);
   slugs.add(a.slug);
+  for (const campo of ['rol', 'frase']) {
+    if (a[campo] != null && typeof a[campo] !== 'string') throw new Error(`"${campo}" del asesor "${a.slug}" debe ser texto`);
+    if (elegir(a, campo).length > MAX_LEN[campo]) {
+      throw new Error(`"${campo}" del asesor "${a.slug}" es muy largo (máximo ${MAX_LEN[campo]} caracteres) y rompería el diseño`);
+    }
+  }
   // Acentos dañados por codificación (ej. "GonzÃ¡lez")
-  if (/[\u00C3\u00C2\uFFFD]/.test(a.nombre)) {
+  if (/[\u00C3\u00C2\uFFFD]/.test([a.nombre, elegir(a, 'rol'), elegir(a, 'frase')].join(' '))) {
     throw new Error(`Acentos dañados en el asesor "${a.slug}": guarda asesores.json en UTF-8 o usa códigos \\u00e1, \\u00e9, \\u00ed, \\u00f3, \\u00fa, \\u00f1`);
   }
 }
@@ -75,7 +86,7 @@ for (const a of asesores) {
   const dir = path.join(DIST, a.slug);
   fs.mkdirSync(dir, { recursive: true });
   const canonicalUrl = new URL(`${a.slug}/`, siteUrl).href;
-  fs.writeFileSync(path.join(dir, 'index.html'), render({ ...negocio, nombre: a.nombre, canonicalUrl }));
+  fs.writeFileSync(path.join(dir, 'index.html'), render({ ...negocio, nombre: a.nombre, rol: elegir(a, 'rol'), frase: elegir(a, 'frase'), canonicalUrl }));
   // En CI (GitHub Actions) los logs pueden ser públicos: no se imprimen nombres
   console.log(process.env.CI ? `✔ /${a.slug}/` : `✔ /${a.slug}/  →  ${a.nombre}`);
 }
